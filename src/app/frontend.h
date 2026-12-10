@@ -107,6 +107,10 @@ class Frontend {
     // when set.
     std::function<bool()> smooth;
     std::function<void(bool)> set_smooth;
+    // Fullscreen or a window (display.txt; also F11 or Alt+Enter), shown in
+    // Settings when set, for a handheld without those keys.
+    std::function<bool()> fullscreen;
+    std::function<void(bool)> set_fullscreen;
     // The port's movement stick in Pacifism (controls.txt): true for the
     // right stick. Shown in Controls when set.
     std::function<bool()> pacifism_right;

@@ -292,7 +292,15 @@ Format for each entry:
   (`sub_8205D538`, `XGetVideoMode`).
 - **Port**: with vsync on a display at about 60 Hz or a whole multiple of
   it (59.94, 59.95, 120, 240 Hz), one step every refresh, or every 2, 4,
-  ... refreshes, as on the console: a slow frame slows the game. On other
+  ... refreshes, as on the console. Unlike the console, a frame that
+  misses a vblank does not slow the game: the lock is checked against the
+  clock, and once a whole refresh period of real time is owed the missed
+  steps are run, so the game keeps time with the music (which plays in
+  real time). Frames arriving faster than the reported refresh are held
+  back the same way, and if the frames' measured rate stays more than 10%
+  off the reported one (a monitor that reports the wrong rate, or a window
+  presenting at another monitor's rate) the lock is dropped and steps come
+  from real time until the display or its mode changes. On other
   displays (144 Hz, say) or with vsync off, steps are taken from real time, 60 a second, with frame times
   snapped to the refresh period; after a slow frame the missed steps are
   run before the next picture (at most 8 at once). There is no 50 Hz mode.
@@ -313,7 +321,7 @@ Format for each entry:
   one step of extra lag on the frames between steps (about half a step on
   average). The simulation never sees the blend.
 - **Decided**: 2026-10-15; locking to the refresh 2026-10-16; smooth
-  motion 2026-10-21.
+  motion 2026-10-21; the lock checked against the clock 2026-12-10.
 
 ### Reciprocal estimates
 
