@@ -1659,7 +1659,19 @@ int run_window(SDL_GPUDevice* dev, Renderer& r, Game& g, const fs::path& data_di
         std::printf("frame with %d steps, %.2f ms since the last\n", steps, dt * 1000.0);
       g_profile.end_frame(-1, 1e9);
       static int frames_shown = 0;
-      if (++frames_shown % 600 == 0) g_profile.report(refresh > 0.0 ? "window" : "window (refresh unknown)");
+      // The game's speed over the report's frames: steps a second against
+      // the original's 60, and the pacing in use.
+      static int report_steps = 0;
+      static uint64_t report_start = now;
+      report_steps += steps;
+      if (++frames_shown % 600 == 0) {
+        const double secs = double(SDL_GetTicksNS() - report_start) / 1e9;
+        std::printf("%.1f frames/s, %.2f steps/s, display %.2f Hz, %s\n", 600.0 / secs, report_steps / secs, refresh,
+                    frames_per_step > 0 ? "locked to the refresh" : "steps from real time");
+        report_steps = 0;
+        report_start = SDL_GetTicksNS();
+        g_profile.report(refresh > 0.0 ? "window" : "window (refresh unknown)");
+      }
     }
   }
   if (frame720) SDL_ReleaseGPUTexture(dev, frame720);
