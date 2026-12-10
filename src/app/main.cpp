@@ -1377,12 +1377,31 @@ int run_window(SDL_GPUDevice* dev, Renderer& r, Game& g, const fs::path& data_di
   // frames, so frame-time jitter never shows as a doubled or missing step.
   // Other rates (or vsync off) step from real time, with frame times
   // snapped to the refresh period first.
+  //
+  // The lock is checked against the clock. `vblank_debt` is the real time
+  // since the lock began minus one refresh period per presented frame, in
+  // periods: a frame that missed a vblank adds about one, and once a whole
+  // period is owed it counts as a vblank of its own (the missed steps are
+  // run, so the game keeps time with the music, which plays in real time).
+  // Frames that arrive faster than the reported refresh (a display that
+  // reports the wrong rate, or a window presenting at another monitor's
+  // rate) pay it back by counting as no vblank. If the frames' measured
+  // rate stays more than 10% off the reported one, the lock is dropped and
+  // steps come from real time.
   double refresh = 0.0;
   int frames_per_step = 0;
   int frame_in_step = 0;
+  double vblank_debt = 0.0;
+  bool was_locked = false;
+  double lock_check_time = 0.0;
+  int lock_check_frames = 0;
   auto read_refresh = [&]() {
     refresh = 0.0;
     frames_per_step = 0;
+    vblank_debt = 0.0;
+    was_locked = false;
+    lock_check_time = 0.0;
+    lock_check_frames = 0;
     if (const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)))
       refresh = double(m->refresh_rate);
     if (display.vsync && refresh > 0.0) {
@@ -1506,16 +1525,49 @@ int run_window(SDL_GPUDevice* dev, Renderer& r, Game& g, const fs::path& data_di
     }
     float between = 1.0f;
     if (frames_per_step > 0 && presented) {
-      // Locked to the refresh (a frame that misses a vblank slows the
-      // game, as on the console).
-      if (++frame_in_step >= frames_per_step) {
-        frame_in_step = 0;
-        steps = 1;
+      // Locked to the refresh: one vblank a presented frame, corrected by
+      // the clock (see `vblank_debt` above).
+      const double period = 1.0 / refresh;
+      int vblanks = 1;
+      if (was_locked) {
+        vblank_debt += dt / period - 1.0;
+        vblank_debt = std::clamp(vblank_debt, -4.0, 8.0 * frames_per_step);
+        while (vblank_debt >= 1.0) {
+          vblank_debt -= 1.0;
+          ++vblanks;
+        }
+        if (vblank_debt <= -1.0) {
+          vblank_debt += 1.0;
+          vblanks = 0;
+        }
       }
+      frame_in_step += vblanks;
+      steps = std::min(frame_in_step / frames_per_step, 8);
+      frame_in_step %= frames_per_step;
       // The step's frame shows 1/k of the way, the last before the next
       // step this step.
       between = float(frame_in_step + 1) / float(frames_per_step);
+      // Is the reported refresh the real one? Measured over about 2
+      // seconds of frames, leaving out single long hitches (a window drag,
+      // a load), which the debt already covers.
+      if (was_locked && dt < 4.0 * period) {
+        lock_check_time += dt;
+        if (++lock_check_frames >= int(2.0 * refresh)) {
+          const double measured = lock_check_frames / lock_check_time;
+          if (std::fabs(measured / refresh - 1.0) > 0.1) {
+            SDL_Log("display reports %.2f Hz but frames arrive at %.2f Hz: steps from real time", refresh, measured);
+            frames_per_step = 0;  // until the display or its mode changes
+          }
+          lock_check_time = 0.0;
+          lock_check_frames = 0;
+        }
+      }
+      was_locked = true;
     } else {
+      was_locked = false;
+      vblank_debt = 0.0;
+      lock_check_time = 0.0;
+      lock_check_frames = 0;
       if (refresh > 0.0) {
         // Snap to whole refresh periods when close.
         const double period = 1.0 / refresh;
