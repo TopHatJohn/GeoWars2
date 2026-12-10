@@ -1427,6 +1427,24 @@ void Frontend::settings() {
           adjust_label(l, std::string("Smooth motion above 60 Hz"), on ? "On" : "Off", on, !on);
         },
         {}, true);
+  // The port's fullscreen switch (no original; F11 or Alt+Enter on a
+  // keyboard), for a pad alone, in English like the item above.
+  if (hooks_.fullscreen && hooks_.set_fullscreen)
+    add_item(
+        0,
+        [this](const MenuInput& in, int, int) {
+          const bool on = hooks_.fullscreen();
+          if (((in.pressed & kLeft) && on) || ((in.pressed & kRight) && !on)) {
+            hooks_.set_fullscreen(!on);
+            reset_pulse();
+            sound(audio::Event::kUiConfirm);
+          }
+        },
+        [this](TextLayout& l) {
+          const bool on = hooks_.fullscreen();
+          adjust_label(l, std::string("Fullscreen"), on ? "On" : "Off", on, !on);
+        },
+        {}, true);
 }
 
 void Frontend::credits() {

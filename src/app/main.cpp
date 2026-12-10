@@ -1125,11 +1125,13 @@ int run_frontend_headless(SDL_GPUDevice* dev, Renderer& r, Game& g, int frames, 
   }
   std::array<LocalBoard, 6> boards;
   // Smooth motion's Settings item, on, and the Pacifism stick's Controls
-  // item, left; never saved.
-  bool smooth = true, pacifism_right = false;
+  // item, left; the Fullscreen item, on; never saved.
+  bool smooth = true, pacifism_right = false, fullscreen = true;
   Frontend::Hooks hooks;
   hooks.smooth = [&]() { return smooth; };
   hooks.set_smooth = [&](bool on) { smooth = on; };
+  hooks.fullscreen = [&]() { return fullscreen; };
+  hooks.set_fullscreen = [&](bool on) { fullscreen = on; };
   hooks.pacifism_right = [&]() { return pacifism_right; };
   hooks.set_pacifism_right = [&](bool right) { pacifism_right = right; };
   Frontend fe(g, g.text, profile, boards, hooks);
@@ -1273,6 +1275,10 @@ int run_window(SDL_GPUDevice* dev, Renderer& r, Game& g, const fs::path& data_di
     display.smooth = on;
     save_display(profile_dir, display);
   };
+  // Settings' Fullscreen item: switched in the main loop, as F11 does.
+  bool fullscreen_switch = false;
+  hooks.fullscreen = [&]() { return display.fullscreen; };
+  hooks.set_fullscreen = [&](bool on) { fullscreen_switch = on != display.fullscreen; };
   PortControls port_controls = load_port_controls(profile_dir);
   hooks.pacifism_right = [&]() { return port_controls.pacifism_right; };
   hooks.set_pacifism_right = [&](bool right) {
@@ -1500,6 +1506,13 @@ int run_window(SDL_GPUDevice* dev, Renderer& r, Game& g, const fs::path& data_di
           }
         open_pads();  // a fifth pad takes the freed slot
       }
+    }
+    if (fullscreen_switch) {
+      fullscreen_switch = false;
+      display.fullscreen = !display.fullscreen;
+      SDL_SetWindowFullscreen(window, display.fullscreen);
+      save_display(profile_dir, display);
+      read_refresh();
     }
     fe.set_system_ui(minimised || unfocused);
     // (Before the clock is read: a frame without a command buffer loses no

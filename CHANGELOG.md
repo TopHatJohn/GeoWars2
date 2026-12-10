@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Game speed: a frame that misses the display's refresh no longer slows
+  the game, so it keeps time with the music, and a window on a monitor
+  that presents faster than it reports (a 60 Hz monitor next to a 120 Hz
+  screen) no longer runs at double speed.
+- Help and options, Settings, Fullscreen switches between fullscreen and
+  a window from a pad, for handhelds without F11 or Alt+Enter.
+- `--perf` in the window: each report starts with the frames and steps a
+  second and whether the steps are locked to the refresh.
+
 ## 1.2.6
 
 - Keyboard: holding Escape a moment too long no longer closes the pause
